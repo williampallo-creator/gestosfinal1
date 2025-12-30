@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>PROYECTO FINAL - CONTROL REMOTO</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #0f172a;
+  color: #e5e7eb;
+  text-align: center;
+}
+.card {
+  background: #1e293b;
+  padding: 20px;
+  margin: 20px auto;
+  width: 90%;
+  max-width: 600px;
+  border-radius: 10px;
+}
+button {
+  padding: 10px 20px;
+  margin: 5px;
+  font-size: 16px;
+  cursor: pointer;
+}
+.on { background: #22c55e; }
+.off { background: #ef4444; }
+.log {
+  background: #020617;
+  padding: 10px;
+  height: 150px;
+  overflow-y: auto;
+  text-align: left;
+  font-size: 14px;
+}
+.indicador {
+  font-size: 18px;
+  margin-top: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>TUVN</h1>
+<h2>AUTOMATIZACIÓN E INSTRUMENTACIÓN</h2>
+<h3>PROYECTO FINAL – CONTROL REMOTO</h3>
+<p><b>AUTORES:</b> Christopher Nacimba, William Pallo</p>
+
+<div class="card">
+  <h3>🔵 Conexión Bluetooth</h3>
+  <button onclick="conectarBluetooth()">Conectar</button>
+  <p id="estadoBT">No conectado</p>
+</div>
+
+<div class="card">
+  <h3>⚙️ Control del Motor</h3>
+  <button class="on" onclick="enviar('MOTOR_ON')">Motor ON</button>
+  <button class="off" onclick="enviar('MOTOR_OFF')">Motor OFF</button>
+  <div class="indicador" id="estadoMotor">Estado: ENCENDIDO</div>
+</div>
+
+<div class="card">
+  <h3>🛢️ Control Lubricador</h3>
+  <button class="on" onclick="enviar('LUB_ON')">Lubricador ON</button>
+  <button class="off" onclick="enviar('LUB_OFF')">Lubricador OFF</button>
+</div>
+
+<div class="card">
+  <h3>✋ Indicadores de Gestos</h3>
+  <p>Gestos detectados por IA</p>
+  <div class="indicador" id="gestoInfo">Sin eventos</div>
+</div>
+
+<div class="card">
+  <h3>📜 Histórico de Paros del Motor</h3>
+  <div class="log" id="historial"></div>
+</div>
+
+<script>
+let dispositivo;
+let characteristic;
+
+async function conectarBluetooth() {
+  try {
+    dispositivo = await navigator.bluetooth.requestDevice({
+      filters: [{ name: 'ESP32_GESTOS' }],
+      optionalServices: ['0000ffe0-0000-1000-8000-00805f9b34fb']
+    });
+
+    const server = await dispositivo.gatt.connect();
+    const service = await server.getPrimaryService('0000ffe0-0000-1000-8000-00805f9b34fb');
+    characteristic = await service.getCharacteristic('0000ffe1-0000-1000-8000-00805f9b34fb');
+
+    document.getElementById("estadoBT").innerText = "Conectado a ESP32";
+  } catch (e) {
+    alert("Error de conexión Bluetooth");
+  }
+}
+
+function enviar(cmd) {
+  if (!characteristic) {
+    alert("Bluetooth no conectado");
+    return;
+  }
+  const encoder = new TextEncoder();
+  characteristic.writeValue(encoder.encode(cmd + "\n"));
+
+  if (cmd === "MOTOR_OFF") registrarParo("Manual / Usuario");
+  if (cmd === "MOTOR_ON") document.getElementById("estadoMotor").innerText = "Estado: ENCENDIDO";
+}
+
+function registrarParo(causa) {
+  document.getElementById("estadoMotor").innerText = "Estado: APAGADO";
+  document.getElementById("gestoInfo").innerText = "Paro por: " + causa;
+
+  const log = document.getElementById("historial");
+  const fecha = new Date().toLocaleString();
+  log.innerHTML += `🔴 ${fecha} → ${causa}<br>`;
+  log.scrollTop = log.scrollHeight;
+}
+</script>
+
+</body>
+</html>
